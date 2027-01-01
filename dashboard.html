@@ -1,2 +1,142 @@
 
-jsjsjjsjsj
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Devloop Pro | Dashboard</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f7f7f5;
+      color: #171717;
+      visibility: hidden;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 60px auto;
+      padding: 25px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    h1 { font-size: 30px; }
+
+    .card {
+      background: white;
+      border: 1px solid #e8e5dc;
+      border-radius: 15px;
+      padding: 25px;
+      margin-top: 25px;
+    }
+
+    button {
+      border: none;
+      background: #171717;
+      color: white;
+      padding: 12px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .tools {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 15px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+    <header>
+      <h1>Devloop Pro</h1>
+      <button id="logoutBtn">Logout</button>
+    </header>
+
+    <section class="card">
+      <h2>Welcome to your workspace</h2>
+      <p id="userEmail">Checking account...</p>
+      <p>Manage your projects and development tools.</p>
+    </section>
+
+    <section class="tools">
+      <div class="card">
+        <h3>Analytics</h3>
+        <p>Monitor your website traffic and growth.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+
+      <div class="card">
+        <h3>Tracker</h3>
+        <p>Explore visitor, browser and device analytics.</p>
+        <button disabled>Coming Soon</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase.js?v=3"></script>
+  <script src="./js/auth.js?v=3"></script>
+
+  <script>
+    async function initializeDashboard() {
+      try {
+        const session = await window.devloopAuth.checkSession();
+
+        if (!session) {
+          window.location.replace("./login.html");
+          return;
+        }
+
+        const { data, error } =
+          await window.devloopSupabase.rpc(
+            "devloop_has_active_access",
+            { check_user: session.user.id }
+          );
+
+        if (error) throw error;
+
+        if (data !== true) {
+          window.location.replace("./request.html");
+          return;
+        }
+
+        document.getElementById("userEmail").textContent =
+          session.user.email;
+
+        document.body.style.visibility = "visible";
+
+      } catch (error) {
+        console.error("Dashboard verification failed:", error);
+        alert("Unable to verify access. Please log in again.");
+        window.location.replace("./login.html");
+      }
+    }
+
+    document.getElementById("logoutBtn").addEventListener(
+      "click",
+      async () => {
+        try {
+          await window.devloopAuth.logoutUser();
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+    );
+
+    initializeDashboard();
+  </script>
+
+</body>
+</html>
