@@ -1,19 +1,24 @@
 (function () {
   console.log("Devloop Auth: Starting...");
 
-  // Check Supabase connection
-  if (!window.devloopSupabase) {
-    console.error("Devloop Auth: Supabase client not found.");
-    return;
-  }
+  // Get Supabase client when a function is called
+  function getClient() {
+    if (!window.devloopSupabase) {
+      throw new Error(
+        "Supabase client is not initialized. Check js/supabase.js."
+      );
+    }
 
-  const client = window.devloopSupabase;
+    return window.devloopSupabase;
+  }
 
   // REGISTER
   async function registerUser(name, email, password) {
+    const client = getClient();
+
     const { data, error } = await client.auth.signUp({
       email: email.trim(),
-      password: password,
+      password,
       options: {
         data: {
           full_name: name.trim()
@@ -31,9 +36,11 @@
 
   // LOGIN
   async function loginUser(email, password) {
+    const client = getClient();
+
     const { data, error } = await client.auth.signInWithPassword({
       email: email.trim(),
-      password: password
+      password
     });
 
     if (error) throw error;
@@ -42,6 +49,8 @@
 
   // LOGOUT
   async function logoutUser() {
+    const client = getClient();
+
     const { error } = await client.auth.signOut();
 
     if (error) throw error;
@@ -51,13 +60,15 @@
 
   // CHECK SESSION
   async function checkSession() {
+    const client = getClient();
+
     const { data, error } = await client.auth.getSession();
 
     if (error) throw error;
     return data.session;
   }
 
-  // EXPOSE FUNCTIONS
+  // EXPOSE AUTH FUNCTIONS
   window.devloopAuth = {
     registerUser,
     loginUser,
@@ -65,7 +76,6 @@
     checkSession
   };
 
-  console.log("Devloop Auth: Successfully initialized.");
-  console.log("Available functions:", Object.keys(window.devloopAuth));
+  console.log("Devloop Auth initialized successfully.");
 
 })();
