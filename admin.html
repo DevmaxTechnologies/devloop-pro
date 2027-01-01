@@ -4,458 +4,411 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Devloop Pro | Admin Panel</title>
-
-<style>
-* { box-sizing: border-box; }
-
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #f7f7f5;
-  color: #171717;
-  visibility: hidden;
-}
-
-.container {
-  max-width: 1150px;
-  margin: auto;
-  padding: 25px 18px 50px;
-}
-
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  flex-wrap: wrap;
-  margin-bottom: 30px;
-}
-
-h1 { font-size: 27px; }
-h2 { font-size: 21px; }
-
-button {
-  border: 0;
-  border-radius: 8px;
-  padding: 11px 15px;
-  background: #171717;
-  color: white;
-  cursor: pointer;
-  font-size: 13px;
-}
-
-button:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-}
-
-.logout { background: #333; }
-.approve { background: #16834b; }
-.reject { background: #c0392b; }
-.revoke { background: #a52a2a; }
-.refresh { background: #b58a32; }
-
-.card {
-  background: white;
-  border: 1px solid #e8e5dc;
-  border-radius: 13px;
-  padding: 20px;
-  margin-bottom: 20px;
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
-  gap: 15px;
-}
-
-.stat {
-  font-size: 28px;
-  font-weight: bold;
-  margin-top: 10px;
-}
-
-.muted {
-  color: #777;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.request {
-  border: 1px solid #eee;
-  border-radius: 10px;
-  padding: 16px;
-  margin-top: 12px;
-}
-
-.actions {
-  display: flex;
-  gap: 9px;
-  flex-wrap: wrap;
-  margin-top: 15px;
-}
-
-#status {
-  padding: 12px;
-  margin-bottom: 15px;
-  border-radius: 8px;
-  background: #eee;
-  font-size: 14px;
-  display: none;
-  overflow-wrap: anywhere;
-}
-
-.empty {
-  padding: 20px;
-  text-align: center;
-  color: #777;
-}
-
-.section-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-</style>
-</head>
-
-<body>
-
-<div class="container">
-
-<header>
-  <div>
-    <h1>Devloop Pro</h1>
-    <p class="muted">Administrator Control Centre</p>
-  </div>
-  <div class="actions">
-    <button class="refresh" id="refreshBtn">Refresh</button>
-    <button class="logout" id="logoutBtn">Logout</button>
-  </div>
-</header>
-
-<div id="status"></div>
-
-<div class="grid">
-
-  <div class="card">
-    <div class="muted">Pending Requests</div>
-    <div class="stat" id="pendingCount">0</div>
-  </div>
-
-  <div class="card">
-    <div class="muted">Active Grants</div>
-    <div class="stat" id="activeCount">0</div>
-  </div>
-
-  <div class="card">
-    <div class="muted">Total Requests</div>
-    <div class="stat" id="totalCount">0</div>
-  </div>
-
-</div>
-
-<div class="card">
-  <div class="section-title">
-    <h2>Pending Access Requests</h2>
-  </div>
-  <div id="requestsList">
-    Loading requests...
-  </div>
-</div>
-
-<div class="card">
-  <div class="section-title">
-    <h2>Access Management</h2>
-  </div>
-  <div id="grantsList">
-    Loading grants...
-  </div>
-</div>
-
-</div>
+<title>Devloop Pro | Admin Control Center</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./js/supabase.js?v=3"></script>
 <script src="./js/auth.js?v=3"></script>
 
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f4;color:#171717;font-family:Arial,sans-serif}
+header{background:#171717;color:white;padding:20px 5%;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header h2{margin:0;font-size:21px}
+button,select,input{font:inherit}
+button{border:0;border-radius:9px;padding:10px 15px;cursor:pointer;font-weight:600}
+.logout{background:#333;color:white}
+main{max-width:1200px;margin:auto;padding:25px 16px}
+h1{font-size:27px;margin:0 0 7px}
+.sub{color:#777;margin-bottom:24px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-bottom:25px}
+.stat,.panel,.user-card,.request-card,.history-card{background:white;border:1px solid #e9e7e1;border-radius:14px;padding:17px}
+.stat small{color:#777}
+.stat strong{display:block;font-size:25px;margin-top:9px}
+.panel{margin-bottom:22px}
+.panel h2{font-size:19px;margin:0 0 15px}
+.search-row{display:flex;gap:9px;margin-bottom:15px}
+input,select{border:1px solid #ddd;border-radius:9px;padding:11px;background:white;min-width:0}
+input{width:100%}
+.gold{background:#e9bd51;color:#171717}
+.dark{background:#171717;color:white}
+.red{background:#fee5e2;color:#a3261d}
+.green{background:#e2f5e9;color:#176b37}
+.muted{color:#777;font-size:13px}
+.user-list,.request-list,.history-list{display:grid;gap:12px}
+.user-card h3,.request-card h3{margin:0 0 5px;font-size:16px}
+.user-card p,.request-card p{margin:5px 0;font-size:13px;color:#666;overflow-wrap:anywhere}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.actions select{flex:1;min-width:110px}
+.actions button{font-size:12px}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:bold;background:#eee}
+.status.active{background:#e2f5e9;color:#176b37}
+.status.expired,.status.revoked{background:#fee5e2;color:#a3261d}
+.status.pending{background:#fff2d1;color:#805900}
+.history-item{border-bottom:1px solid #eee;padding:12px 0;font-size:13px}
+.history-item:last-child{border:0}
+.empty{padding:20px;text-align:center;color:#888;background:#fafafa;border-radius:10px}
+#message{margin:12px 0;color:#176b37;font-size:13px}
+@media(max-width:600px){
+ header{padding:16px}
+ main{padding:20px 12px}
+ .stats{grid-template-columns:1fr 1fr}
+ .stats .stat:last-child{grid-column:span 2}
+ .search-row{flex-direction:column}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>DEVLOOP PRO <span style="color:#e9bd51">ADMIN</span></h2>
+  <button class="logout" id="logoutBtn">Logout</button>
+</header>
+
+<main>
+  <h1>Control Center</h1>
+  <div class="sub">Manage users, access requests and subscriptions.</div>
+
+  <div id="message"></div>
+
+  <section class="stats">
+    <div class="stat"><small>Total users loaded</small><strong id="totalUsers">—</strong></div>
+    <div class="stat"><small>Active grants</small><strong id="activeGrants">—</strong></div>
+    <div class="stat"><small>Pending requests</small><strong id="pendingRequests">—</strong></div>
+  </section>
+
+  <section class="panel">
+    <h2>Access Requests</h2>
+    <div class="muted">Review manually verified payments and approve or reject requests.</div>
+    <div class="request-list" id="requests" style="margin-top:15px">
+      Loading requests...
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>User Management</h2>
+    <div class="search-row">
+      <input id="userSearch" placeholder="Search by name or email...">
+      <button class="dark" id="searchBtn">Search</button>
+    </div>
+    <div class="user-list" id="users">Loading users...</div>
+  </section>
+
+  <section class="panel">
+    <h2>Access History</h2>
+    <div class="muted">Latest access grants, extensions and revocations.</div>
+    <div class="history-list" id="history" style="margin-top:12px">
+      Loading history...
+    </div>
+  </section>
+</main>
+
 <script>
-
 const ADMIN_EMAIL = "mauryaadhyyan7@gmail.com";
+const client = window.devloopSupabase;
 
-const statusBox = document.getElementById("status");
-const requestsList = document.getElementById("requestsList");
-const grantsList = document.getElementById("grantsList");
+const $ = id => document.getElementById(id);
 
-let client;
-let busy = false;
+let currentUsers = [];
+let currentGrants = [];
+let currentRequests = [];
+let searchTimer;
 
-function showStatus(message, isError = false) {
-  statusBox.style.display = "block";
-  statusBox.textContent = message;
-  statusBox.style.background = isError ? "#fce8e6" : "#e7f5eb";
-  statusBox.style.color = isError ? "#a52a2a" : "#176b38";
+function showMessage(message, error=false){
+  $("message").textContent = message;
+  $("message").style.color = error ? "#b42318" : "#176b37";
 }
 
-function money(amount) {
-  return "₹" + Number(amount || 0).toLocaleString("en-IN");
-}
-
-function element(tag, text, className) {
+function make(tag, text, className){
   const el = document.createElement(tag);
-  el.textContent = text;
-  if (className) el.className = className;
+  if(text !== undefined) el.textContent = text;
+  if(className) el.className = className;
   return el;
 }
 
-function addButton(parent, text, className, handler) {
-  const button = element("button", text, className);
-  button.addEventListener("click", handler);
+function getUser(userId){
+  return currentUsers.find(u => u.user_id === userId);
+}
+
+function getAccessStatus(grant){
+  if(grant.status === "revoked" || grant.revoked_at) return "revoked";
+  const now = Date.now();
+  if(new Date(grant.starts_at).getTime() > now) return "scheduled";
+  if(new Date(grant.expires_at).getTime() <= now) return "expired";
+  return "active";
+}
+
+function formatDate(value){
+  if(!value) return "—";
+  return new Date(value).toLocaleString();
+}
+
+function addButton(parent, label, className, callback){
+  const button = make("button", label, className);
+  button.addEventListener("click", callback);
   parent.appendChild(button);
   return button;
 }
 
-async function initialize() {
-  try {
-    const session = await window.devloopAuth.checkSession();
-
-    if (!session) {
-      window.location.replace("./login.html");
-      return;
-    }
-
-    if ((session.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
-      window.location.replace("./dashboard.html");
-      return;
-    }
-
-    client = window.devloopSupabase;
-
-    // Independently verify admin authorization in Supabase.
-    const { data, error } = await client.rpc("devloop_is_admin");
-
-    if (error || data !== true) {
-      throw error || new Error("Admin authorization failed");
-    }
-
-    document.body.style.visibility = "visible";
-
-    await loadDashboard();
-
-  } catch (error) {
-    console.error(error);
-    document.body.style.visibility = "visible";
-    showStatus("Admin verification failed. " + error.message, true);
-  }
+function durationSelect(){
+  const select = document.createElement("select");
+  [1,7,15,30,45,90,365].forEach(days=>{
+    const option = document.createElement("option");
+    option.value = days;
+    option.textContent = days + " days";
+    select.appendChild(option);
+  });
+  return select;
 }
 
-async function loadDashboard() {
-  requestsList.textContent = "Loading requests...";
-  grantsList.textContent = "Loading grants...";
+async function loadUsers(search=""){
+  $("users").textContent = "Loading users...";
 
-  try {
-    const [requestResult, grantResult] = await Promise.all([
-      client.from("access_requests")
-        .select("*")
-        .order("created_at", { ascending: false }),
+  const {data,error} = await client.rpc("devloop_admin_list_users",{
+    p_search: search,
+    p_limit: 100,
+    p_offset: 0
+  });
 
-      client.from("access_grants")
-        .select("*")
-        .order("created_at", { ascending: false })
-    ]);
-
-    if (requestResult.error) throw requestResult.error;
-    if (grantResult.error) throw grantResult.error;
-
-    const requests = requestResult.data || [];
-    const grants = grantResult.data || [];
-
-    const pending = requests.filter(
-      r => r.request_status === "pending"
-    );
-
-    const active = grants.filter(
-      g => g.status === "active" &&
-      new Date(g.starts_at) <= new Date() &&
-      new Date(g.expires_at) > new Date() &&
-      !g.revoked_at
-    );
-
-    document.getElementById("pendingCount").textContent = pending.length;
-    document.getElementById("activeCount").textContent = active.length;
-    document.getElementById("totalCount").textContent = requests.length;
-
-    renderRequests(pending);
-    renderGrants(grants);
-
-  } catch (error) {
-    console.error(error);
-    showStatus("Could not load data: " + error.message, true);
-  }
-}
-
-function renderRequests(requests) {
-  requestsList.replaceChildren();
-
-  if (!requests.length) {
-    requestsList.appendChild(
-      element("div", "No pending requests.", "empty")
-    );
+  if(error){
+    $("users").textContent = "Unable to load users: " + error.message;
     return;
   }
 
-  requests.forEach(request => {
-    const card = element("div", "", "request");
+  currentUsers = data || [];
+  $("totalUsers").textContent = currentUsers.length;
+  renderUsers();
+  renderRequests();
+  renderHistory();
+}
 
-    card.appendChild(element("strong", "Access Request"));
-    card.appendChild(element("p", "User ID: " + request.user_id, "muted"));
-    card.appendChild(element("p", "Request ID: " + request.id, "muted"));
-    card.appendChild(element("p", "Plan: " + request.plan_duration + " days"));
-    card.appendChild(element("p", "Amount: " + money(request.amount)));
-    card.appendChild(element("p", "Payment status: " + request.payment_status));
-    card.appendChild(element("p", "Request status: " + request.request_status));
+function renderUsers(){
+  const container = $("users");
+  container.replaceChildren();
 
-    const actions = element("div", "", "actions");
+  if(!currentUsers.length){
+    container.appendChild(make("div","No users found.","empty"));
+    return;
+  }
 
-    addButton(actions, "Verify & Approve", "approve", async () => {
-      if (busy) return;
+  currentUsers.forEach(user=>{
+    const card = make("div",undefined,"user-card");
+    card.appendChild(make("h3",user.full_name || "Unnamed user"));
+    card.appendChild(make("p",user.email || "Email unavailable"));
+    card.appendChild(make("p","Joined: " + formatDate(user.created_at)));
 
-      const confirmed = confirm(
-        "Have you personally verified the payment?\n\n" +
-        "Only continue if the payment has actually been received.\n\n" +
-        "This will approve the request and grant " +
-        request.plan_duration + " days of access."
-      );
+    const grants = currentGrants.filter(g=>g.user_id===user.user_id);
+    const active = grants.find(g=>getAccessStatus(g)==="active");
 
-      if (!confirmed) return;
+    const status = make("span",active ? "ACCESS ACTIVE" : "NO ACTIVE ACCESS","status "+(active?"active":"expired"));
+    card.appendChild(status);
 
-      await reviewRequest(request.id, "approve");
+    if(active){
+      card.appendChild(make("p","Valid until: "+formatDate(active.expires_at)));
+    }
+
+    const controls = make("div",undefined,"actions");
+    const duration = durationSelect();
+
+    addButton(controls,"Grant Access","gold",async()=>{
+      if(!confirm("Grant "+duration.value+" days access to "+user.email+"?")) return;
+      await runUserAction("devloop_admin_manual_grant",{
+        p_user_id:user.user_id,
+        p_days:Number(duration.value)
+      },"Access granted successfully.");
     });
 
-    addButton(actions, "Reject", "reject", async () => {
-      if (busy) return;
+    addButton(controls,"Extend Access","dark",async()=>{
+      if(!confirm("Extend access by "+duration.value+" days for "+user.email+"?")) return;
+      await runUserAction("devloop_admin_extend_access",{
+        p_user_id:user.user_id,
+        p_days:Number(duration.value)
+      },"Access extended successfully.");
+    });
 
-      if (!confirm("Are you sure you want to reject this request?")) {
-        return;
-      }
+    controls.prepend(duration);
+    card.appendChild(controls);
+    container.appendChild(card);
+  });
+}
 
-      await reviewRequest(request.id, "reject");
+function renderRequests(){
+  const container = $("requests");
+  container.replaceChildren();
+
+  const pending = currentRequests.filter(r=>r.request_status==="pending");
+  $("pendingRequests").textContent = pending.length;
+
+  if(!pending.length){
+    container.appendChild(make("div","No pending requests.","empty"));
+    return;
+  }
+
+  pending.forEach(request=>{
+    const user = getUser(request.user_id);
+    const card = make("div",undefined,"request-card");
+
+    card.appendChild(make("h3",user?.full_name || "User"));
+    card.appendChild(make("p",user?.email || "User ID: "+request.user_id));
+    card.appendChild(make("p","Plan: "+request.plan_duration+" days"));
+    card.appendChild(make("p","Amount: ₹"+request.amount));
+    card.appendChild(make("p","Payment status: "+request.payment_status));
+    card.appendChild(make("p","Submitted: "+formatDate(request.created_at)));
+
+    const actions = make("div",undefined,"actions");
+
+    addButton(actions,"Verify & Approve","green",async()=>{
+      if(!confirm("Have you personally verified the payment? Approve this request?")) return;
+      await reviewRequest(request.id,"approve");
+    });
+
+    addButton(actions,"Reject","red",async()=>{
+      if(!confirm("Reject this access request?")) return;
+      await reviewRequest(request.id,"reject");
     });
 
     card.appendChild(actions);
-    requestsList.appendChild(card);
+    container.appendChild(card);
   });
 }
 
-async function reviewRequest(requestId, decision) {
-  busy = true;
+function renderHistory(){
+  const container = $("history");
+  container.replaceChildren();
 
-  try {
-    const { error } = await client.rpc(
-      "devloop_admin_review_request",
-      {
-        p_request_id: requestId,
-        p_decision: decision
-      }
-    );
-
-    if (error) throw error;
-
-    showStatus(
-      decision === "approve"
-        ? "Payment approved and access granted."
-        : "Request rejected."
-    );
-
-    await loadDashboard();
-
-  } catch (error) {
-    console.error(error);
-    showStatus("Operation failed: " + error.message, true);
-  } finally {
-    busy = false;
-  }
-}
-
-function renderGrants(grants) {
-  grantsList.replaceChildren();
-
-  if (!grants.length) {
-    grantsList.appendChild(
-      element("div", "No access grants found.", "empty")
-    );
+  if(!currentGrants.length){
+    container.appendChild(make("div","No access history found.","empty"));
     return;
   }
 
-  grants.forEach(grant => {
-    const card = element("div", "", "request");
+  currentGrants.forEach(grant=>{
+    const user = getUser(grant.user_id);
+    const item = make("div",undefined,"history-item");
 
-    const isActive =
-      grant.status === "active" &&
-      new Date(grant.starts_at) <= new Date() &&
-      new Date(grant.expires_at) > new Date() &&
-      !grant.revoked_at;
+    item.appendChild(make("strong",user?.email || grant.user_id));
+    item.appendChild(make("div","Status: "+getAccessStatus(grant)));
+    item.appendChild(make("div","Started: "+formatDate(grant.starts_at)));
+    item.appendChild(make("div","Expires: "+formatDate(grant.expires_at)));
+    item.appendChild(make("div","Created: "+formatDate(grant.created_at)));
 
-    card.appendChild(element("strong", "Access Grant"));
-    card.appendChild(element("p", "User ID: " + grant.user_id, "muted"));
-    card.appendChild(element("p", "Status: " + grant.status));
-    card.appendChild(element(
-      "p",
-      "Expires: " + new Date(grant.expires_at).toLocaleString()
-    ));
+    if(getAccessStatus(grant)==="active"){
+      addButton(item,"Revoke Access","red",async()=>{
+        if(!confirm("Revoke access for this user?")) return;
+        const {error} = await client
+          .from("access_grants")
+          .update({
+            status:"revoked",
+            revoked_at:new Date().toISOString()
+          })
+          .eq("id",grant.id);
 
-    if (isActive) {
-      addButton(card, "Revoke Access", "revoke", async () => {
-        if (busy) return;
-
-        if (!confirm("Immediately revoke this user's access?")) return;
-
-        busy = true;
-
-        try {
-          const { error } = await client
-            .from("access_grants")
-            .update({
-              status: "revoked",
-              revoked_at: new Date().toISOString()
-            })
-            .eq("id", grant.id);
-
-          if (error) throw error;
-
-          showStatus("Access revoked successfully.");
-          await loadDashboard();
-
-        } catch (error) {
-          showStatus("Revoke failed: " + error.message, true);
-        } finally {
-          busy = false;
-        }
+        if(error) return showMessage(error.message,true);
+        showMessage("Access revoked.");
+        await refreshAll();
       });
     }
 
-    grantsList.appendChild(card);
+    container.appendChild(item);
   });
 }
 
-document.getElementById("refreshBtn").addEventListener(
-  "click",
-  loadDashboard
-);
+async function reviewRequest(id,decision){
+  const {error} = await client.rpc("devloop_admin_review_request",{
+    p_request_id:id,
+    p_decision:decision
+  });
 
-document.getElementById("logoutBtn").addEventListener(
-  "click",
-  async () => {
-    await window.devloopAuth.logoutUser();
+  if(error) return showMessage(error.message,true);
+
+  showMessage(decision==="approve" ? "Request approved." : "Request rejected.");
+  await refreshAll();
+}
+
+async function runUserAction(functionName,args,successMessage){
+  const {error} = await client.rpc(functionName,args);
+  if(error) return showMessage(error.message,true);
+
+  showMessage(successMessage);
+  await refreshAll();
+}
+
+async function refreshAll(){
+  const [requestsResult,grantsResult] = await Promise.all([
+    client.from("access_requests")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(100),
+
+    client.from("access_grants")
+      .select("*")
+      .order("created_at",{ascending:false})
+      .limit(200)
+  ]);
+
+  if(requestsResult.error) showMessage(requestsResult.error.message,true);
+  if(grantsResult.error) showMessage(grantsResult.error.message,true);
+
+  currentRequests = requestsResult.data || [];
+  currentGrants = grantsResult.data || [];
+
+  const activeCount = currentGrants.filter(g=>getAccessStatus(g)==="active").length;
+  $("activeGrants").textContent = activeCount;
+
+  renderRequests();
+  renderUsers();
+  renderHistory();
+}
+
+async function searchUsers(){
+  await loadUsers($("userSearch").value.trim());
+}
+
+$("searchBtn").addEventListener("click",searchUsers);
+
+$("userSearch").addEventListener("input",()=>{
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(searchUsers,350);
+});
+
+$("logoutBtn").addEventListener("click",async()=>{
+  await window.devloopAuth.logoutUser();
+});
+
+async function init(){
+  try{
+    if(!client || !window.devloopAuth){
+      throw new Error("Authentication system not initialized.");
+    }
+
+    const session = await window.devloopAuth.checkSession();
+
+    if(!session){
+      location.href="./login.html";
+      return;
+    }
+
+    if((session.user.email || "").toLowerCase() !== ADMIN_EMAIL){
+      document.body.textContent="Administrator access required.";
+      return;
+    }
+
+    const {data:allowed,error:adminError} = await client.rpc("devloop_is_admin");
+
+    if(adminError || allowed !== true){
+      document.body.textContent="Administrator verification failed.";
+      return;
+    }
+
+    await loadUsers();
+    await refreshAll();
+
+  }catch(error){
+    document.body.textContent="Admin panel error: "+error.message;
   }
-);
+}
 
-initialize();
-
+init();
 </script>
 </body>
 </html>
