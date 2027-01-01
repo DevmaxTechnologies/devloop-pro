@@ -1,0 +1,33 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Devloop Pro Connection Test</title>
+</head>
+<body>
+  <h2>Devloop Pro</h2>
+  <p id="status">Checking connection...</p>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase.js"></script>
+
+  <script>
+    async function testConnection() {
+      const status = document.getElementById("status");
+
+      try {
+        const { error } =
+          await window.devloopSupabase.auth.getSession();
+
+        if (error) throw error;
+
+        status.textContent = "Supabase connected successfully!";
+      } catch (error) {
+        status.textContent = "Connection failed: " + error.message;
+      }
+    }
+
+    testConnection();
+  </script>
+</body>
+</html>
