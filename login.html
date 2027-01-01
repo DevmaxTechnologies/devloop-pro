@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,9 +6,7 @@
   <title>Devloop Pro | Authentication</title>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -32,13 +29,8 @@
       box-shadow: 0 10px 40px #0000000b;
     }
 
-    h1 {
-      margin-bottom: 5px;
-    }
-
-    .gold {
-      color: #b18a35;
-    }
+    h1 { margin-bottom: 5px; }
+    .gold { color: #b18a35; }
 
     input {
       display: block;
@@ -62,6 +54,11 @@
       margin-top: 8px;
     }
 
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+
     .switch {
       background: transparent;
       color: #987126;
@@ -73,9 +70,7 @@
       overflow-wrap: anywhere;
     }
 
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
   </style>
 </head>
 
@@ -84,70 +79,44 @@
 <div class="container">
 
   <h1>DEVLOOP <span class="gold">PRO</span></h1>
-
   <p>Advanced tools. One workspace.</p>
 
-  <!-- LOGIN -->
   <section id="loginSection">
     <h2>Welcome back</h2>
 
     <form id="loginForm">
-      <input
-        id="loginEmail"
-        type="email"
-        placeholder="Email address"
-        required
-      >
+      <input id="loginEmail" type="email"
+        placeholder="Email address" required>
 
-      <input
-        id="loginPassword"
-        type="password"
-        placeholder="Password"
-        minlength="6"
-        required
-      >
+      <input id="loginPassword" type="password"
+        placeholder="Password" minlength="6" required>
 
-      <button type="submit">Login</button>
+      <button id="loginButton" type="submit">Login</button>
     </form>
 
-    <button class="switch" id="showRegister">
+    <button class="switch" id="showRegister" type="button">
       Create new account
     </button>
   </section>
 
-  <!-- REGISTER -->
   <section id="registerSection" hidden>
     <h2>Create account</h2>
 
     <form id="registerForm">
+      <input id="registerName" type="text"
+        placeholder="Full name" required>
 
-      <input
-        id="registerName"
-        type="text"
-        placeholder="Full name"
-        required
-      >
+      <input id="registerEmail" type="email"
+        placeholder="Email address" required>
 
-      <input
-        id="registerEmail"
-        type="email"
-        placeholder="Email address"
-        required
-      >
-
-      <input
-        id="registerPassword"
-        type="password"
+      <input id="registerPassword" type="password"
         placeholder="Create password (minimum 6 characters)"
-        minlength="6"
-        required
-      >
+        minlength="6" required>
 
-      <button type="submit">Register</button>
-
+      <button id="registerButton" type="submit">Register</button>
     </form>
 
-    <button class="switch" id="showLogin">
+    <button class="switch" id="showLogin" type="button">
       Already have an account? Login
     </button>
   </section>
@@ -156,36 +125,76 @@
 
 </div>
 
+<!-- SUPABASE LIBRARY -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./js/supabase.js"></script>
-<script src="./js/auth.js"></script>
+
+<!-- PROJECT SCRIPTS -->
+<script src="./js/supabase.js?v=3"></script>
+<script src="./js/auth.js?v=3"></script>
+
 <script>
-  console.log("Supabase:", window.devloopSupabase);
-  console.log("Auth:", window.devloopAuth);
-</script>
-<script>
+(() => {
   const message = document.getElementById("message");
 
+  const loginSection = document.getElementById("loginSection");
+  const registerSection = document.getElementById("registerSection");
+
+  const loginForm = document.getElementById("loginForm");
+  const registerForm = document.getElementById("registerForm");
+
+  const loginButton = document.getElementById("loginButton");
+  const registerButton = document.getElementById("registerButton");
+
+  // CHECK INITIALIZATION
+  if (!window.supabase) {
+    message.textContent = "Error: Supabase library failed to load.";
+    return;
+  }
+
+  if (!window.devloopSupabase) {
+    message.textContent = "Error: Supabase client not initialized. Check js/supabase.js.";
+    return;
+  }
+
+  if (!window.devloopAuth) {
+    message.textContent = "Error: Authentication script failed. Check js/auth.js.";
+    return;
+  }
+
+  if (
+    typeof window.devloopAuth.loginUser !== "function" ||
+    typeof window.devloopAuth.registerUser !== "function"
+  ) {
+    message.textContent = "Error: Authentication functions are missing.";
+    return;
+  }
+
+  console.log("Supabase initialized:", !!window.devloopSupabase);
+  console.log("Auth initialized:", !!window.devloopAuth);
+
+  // SWITCH FORMS
   document.getElementById("showRegister").onclick = () => {
-    document.getElementById("loginSection").hidden = true;
-    document.getElementById("registerSection").hidden = false;
+    loginSection.hidden = true;
+    registerSection.hidden = false;
     message.textContent = "";
   };
 
   document.getElementById("showLogin").onclick = () => {
-    document.getElementById("registerSection").hidden = true;
-    document.getElementById("loginSection").hidden = false;
+    registerSection.hidden = true;
+    loginSection.hidden = false;
     message.textContent = "";
   };
 
-  document.getElementById("registerForm").onsubmit = async (e) => {
+  // REGISTER
+  registerForm.onsubmit = async (e) => {
     e.preventDefault();
 
+    registerButton.disabled = true;
     message.textContent = "Creating account...";
 
     try {
-      const name = document.getElementById("registerName").value;
-      const email = document.getElementById("registerEmail").value;
+      const name = document.getElementById("registerName").value.trim();
+      const email = document.getElementById("registerEmail").value.trim();
       const password = document.getElementById("registerPassword").value;
 
       const result = await window.devloopAuth.registerUser(
@@ -200,29 +209,41 @@
       }
 
     } catch (error) {
-      message.textContent = error.message;
+      console.error("Registration error:", error);
+      message.textContent = error.message || "Registration failed.";
+
+    } finally {
+      registerButton.disabled = false;
     }
   };
 
-  document.getElementById("loginForm").onsubmit = async (e) => {
+  // LOGIN
+  loginForm.onsubmit = async (e) => {
     e.preventDefault();
 
+    loginButton.disabled = true;
     message.textContent = "Logging in...";
 
     try {
-      const email = document.getElementById("loginEmail").value;
+      const email = document.getElementById("loginEmail").value.trim();
       const password = document.getElementById("loginPassword").value;
 
       await window.devloopAuth.loginUser(email, password);
 
       message.textContent = "Login successful!";
 
-      window.location.href = "./index.html";
+      window.location.href = "./dashboard.html";
 
     } catch (error) {
-      message.textContent = error.message;
+      console.error("Login error:", error);
+      message.textContent = error.message || "Login failed.";
+
+    } finally {
+      loginButton.disabled = false;
     }
   };
+
+})();
 </script>
 
 </body>
