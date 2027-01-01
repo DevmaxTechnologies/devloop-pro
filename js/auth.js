@@ -1,61 +1,71 @@
+(function () {
+  console.log("Devloop Auth: Starting...");
 
-const supabase = window.devloopSupabase;
+  // Check Supabase connection
+  if (!window.devloopSupabase) {
+    console.error("Devloop Auth: Supabase client not found.");
+    return;
+  }
 
-// REGISTER USER
-async function registerUser(name, email, password) {
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      data: {
-        full_name: name
-      },
-      emailRedirectTo: new URL(
-        "./login.html",
-        window.location.href
-      ).href
-    }
-  });
+  const client = window.devloopSupabase;
 
-  if (error) throw error;
+  // REGISTER
+  async function registerUser(name, email, password) {
+    const { data, error } = await client.auth.signUp({
+      email: email.trim(),
+      password: password,
+      options: {
+        data: {
+          full_name: name.trim()
+        },
+        emailRedirectTo:
+          window.location.origin +
+          window.location.pathname.replace(/[^/]*$/, "") +
+          "login.html"
+      }
+    });
 
-  return data;
-}
+    if (error) throw error;
+    return data;
+  }
 
-// LOGIN USER
-async function loginUser(email, password) {
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+  // LOGIN
+  async function loginUser(email, password) {
+    const { data, error } = await client.auth.signInWithPassword({
+      email: email.trim(),
+      password: password
+    });
 
-  if (error) throw error;
+    if (error) throw error;
+    return data;
+  }
 
-  return data;
-}
+  // LOGOUT
+  async function logoutUser() {
+    const { error } = await client.auth.signOut();
 
-// LOGOUT USER
-async function logoutUser() {
-  const { error } = await supabase.auth.signOut();
+    if (error) throw error;
 
-  if (error) throw error;
+    window.location.href = "./login.html";
+  }
 
-  window.location.href = "./login.html";
-}
+  // CHECK SESSION
+  async function checkSession() {
+    const { data, error } = await client.auth.getSession();
 
-// CHECK CURRENT SESSION
-async function checkSession() {
-  const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    return data.session;
+  }
 
-  if (error) throw error;
+  // EXPOSE FUNCTIONS
+  window.devloopAuth = {
+    registerUser,
+    loginUser,
+    logoutUser,
+    checkSession
+  };
 
-  return data.session;
-}
+  console.log("Devloop Auth: Successfully initialized.");
+  console.log("Available functions:", Object.keys(window.devloopAuth));
 
-// AVAILABLE GLOBALLY
-window.devloopAuth = {
-  registerUser,
-  loginUser,
-  logoutUser,
-  checkSession
-};
+})();
