@@ -1,0 +1,461 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Devloop Pro | Admin Panel</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f7f7f5;
+  color: #171717;
+  visibility: hidden;
+}
+
+.container {
+  max-width: 1150px;
+  margin: auto;
+  padding: 25px 18px 50px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+h1 { font-size: 27px; }
+h2 { font-size: 21px; }
+
+button {
+  border: 0;
+  border-radius: 8px;
+  padding: 11px 15px;
+  background: #171717;
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.logout { background: #333; }
+.approve { background: #16834b; }
+.reject { background: #c0392b; }
+.revoke { background: #a52a2a; }
+.refresh { background: #b58a32; }
+
+.card {
+  background: white;
+  border: 1px solid #e8e5dc;
+  border-radius: 13px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(230px,1fr));
+  gap: 15px;
+}
+
+.stat {
+  font-size: 28px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+.muted {
+  color: #777;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.request {
+  border: 1px solid #eee;
+  border-radius: 10px;
+  padding: 16px;
+  margin-top: 12px;
+}
+
+.actions {
+  display: flex;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+
+#status {
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 8px;
+  background: #eee;
+  font-size: 14px;
+  display: none;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  padding: 20px;
+  text-align: center;
+  color: #777;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<header>
+  <div>
+    <h1>Devloop Pro</h1>
+    <p class="muted">Administrator Control Centre</p>
+  </div>
+  <div class="actions">
+    <button class="refresh" id="refreshBtn">Refresh</button>
+    <button class="logout" id="logoutBtn">Logout</button>
+  </div>
+</header>
+
+<div id="status"></div>
+
+<div class="grid">
+
+  <div class="card">
+    <div class="muted">Pending Requests</div>
+    <div class="stat" id="pendingCount">0</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Active Grants</div>
+    <div class="stat" id="activeCount">0</div>
+  </div>
+
+  <div class="card">
+    <div class="muted">Total Requests</div>
+    <div class="stat" id="totalCount">0</div>
+  </div>
+
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>Pending Access Requests</h2>
+  </div>
+  <div id="requestsList">
+    Loading requests...
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">
+    <h2>Access Management</h2>
+  </div>
+  <div id="grantsList">
+    Loading grants...
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./js/supabase.js?v=3"></script>
+<script src="./js/auth.js?v=3"></script>
+
+<script>
+
+const ADMIN_EMAIL = "mauryaadhyyan7@gmail.com";
+
+const statusBox = document.getElementById("status");
+const requestsList = document.getElementById("requestsList");
+const grantsList = document.getElementById("grantsList");
+
+let client;
+let busy = false;
+
+function showStatus(message, isError = false) {
+  statusBox.style.display = "block";
+  statusBox.textContent = message;
+  statusBox.style.background = isError ? "#fce8e6" : "#e7f5eb";
+  statusBox.style.color = isError ? "#a52a2a" : "#176b38";
+}
+
+function money(amount) {
+  return "₹" + Number(amount || 0).toLocaleString("en-IN");
+}
+
+function element(tag, text, className) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+function addButton(parent, text, className, handler) {
+  const button = element("button", text, className);
+  button.addEventListener("click", handler);
+  parent.appendChild(button);
+  return button;
+}
+
+async function initialize() {
+  try {
+    const session = await window.devloopAuth.checkSession();
+
+    if (!session) {
+      window.location.replace("./login.html");
+      return;
+    }
+
+    if ((session.user.email || "").toLowerCase() !== ADMIN_EMAIL) {
+      window.location.replace("./dashboard.html");
+      return;
+    }
+
+    client = window.devloopSupabase;
+
+    // Independently verify admin authorization in Supabase.
+    const { data, error } = await client.rpc("devloop_is_admin");
+
+    if (error || data !== true) {
+      throw error || new Error("Admin authorization failed");
+    }
+
+    document.body.style.visibility = "visible";
+
+    await loadDashboard();
+
+  } catch (error) {
+    console.error(error);
+    document.body.style.visibility = "visible";
+    showStatus("Admin verification failed. " + error.message, true);
+  }
+}
+
+async function loadDashboard() {
+  requestsList.textContent = "Loading requests...";
+  grantsList.textContent = "Loading grants...";
+
+  try {
+    const [requestResult, grantResult] = await Promise.all([
+      client.from("access_requests")
+        .select("*")
+        .order("created_at", { ascending: false }),
+
+      client.from("access_grants")
+        .select("*")
+        .order("created_at", { ascending: false })
+    ]);
+
+    if (requestResult.error) throw requestResult.error;
+    if (grantResult.error) throw grantResult.error;
+
+    const requests = requestResult.data || [];
+    const grants = grantResult.data || [];
+
+    const pending = requests.filter(
+      r => r.request_status === "pending"
+    );
+
+    const active = grants.filter(
+      g => g.status === "active" &&
+      new Date(g.starts_at) <= new Date() &&
+      new Date(g.expires_at) > new Date() &&
+      !g.revoked_at
+    );
+
+    document.getElementById("pendingCount").textContent = pending.length;
+    document.getElementById("activeCount").textContent = active.length;
+    document.getElementById("totalCount").textContent = requests.length;
+
+    renderRequests(pending);
+    renderGrants(grants);
+
+  } catch (error) {
+    console.error(error);
+    showStatus("Could not load data: " + error.message, true);
+  }
+}
+
+function renderRequests(requests) {
+  requestsList.replaceChildren();
+
+  if (!requests.length) {
+    requestsList.appendChild(
+      element("div", "No pending requests.", "empty")
+    );
+    return;
+  }
+
+  requests.forEach(request => {
+    const card = element("div", "", "request");
+
+    card.appendChild(element("strong", "Access Request"));
+    card.appendChild(element("p", "User ID: " + request.user_id, "muted"));
+    card.appendChild(element("p", "Request ID: " + request.id, "muted"));
+    card.appendChild(element("p", "Plan: " + request.plan_duration + " days"));
+    card.appendChild(element("p", "Amount: " + money(request.amount)));
+    card.appendChild(element("p", "Payment status: " + request.payment_status));
+    card.appendChild(element("p", "Request status: " + request.request_status));
+
+    const actions = element("div", "", "actions");
+
+    addButton(actions, "Verify & Approve", "approve", async () => {
+      if (busy) return;
+
+      const confirmed = confirm(
+        "Have you personally verified the payment?\n\n" +
+        "Only continue if the payment has actually been received.\n\n" +
+        "This will approve the request and grant " +
+        request.plan_duration + " days of access."
+      );
+
+      if (!confirmed) return;
+
+      await reviewRequest(request.id, "approve");
+    });
+
+    addButton(actions, "Reject", "reject", async () => {
+      if (busy) return;
+
+      if (!confirm("Are you sure you want to reject this request?")) {
+        return;
+      }
+
+      await reviewRequest(request.id, "reject");
+    });
+
+    card.appendChild(actions);
+    requestsList.appendChild(card);
+  });
+}
+
+async function reviewRequest(requestId, decision) {
+  busy = true;
+
+  try {
+    const { error } = await client.rpc(
+      "devloop_admin_review_request",
+      {
+        p_request_id: requestId,
+        p_decision: decision
+      }
+    );
+
+    if (error) throw error;
+
+    showStatus(
+      decision === "approve"
+        ? "Payment approved and access granted."
+        : "Request rejected."
+    );
+
+    await loadDashboard();
+
+  } catch (error) {
+    console.error(error);
+    showStatus("Operation failed: " + error.message, true);
+  } finally {
+    busy = false;
+  }
+}
+
+function renderGrants(grants) {
+  grantsList.replaceChildren();
+
+  if (!grants.length) {
+    grantsList.appendChild(
+      element("div", "No access grants found.", "empty")
+    );
+    return;
+  }
+
+  grants.forEach(grant => {
+    const card = element("div", "", "request");
+
+    const isActive =
+      grant.status === "active" &&
+      new Date(grant.starts_at) <= new Date() &&
+      new Date(grant.expires_at) > new Date() &&
+      !grant.revoked_at;
+
+    card.appendChild(element("strong", "Access Grant"));
+    card.appendChild(element("p", "User ID: " + grant.user_id, "muted"));
+    card.appendChild(element("p", "Status: " + grant.status));
+    card.appendChild(element(
+      "p",
+      "Expires: " + new Date(grant.expires_at).toLocaleString()
+    ));
+
+    if (isActive) {
+      addButton(card, "Revoke Access", "revoke", async () => {
+        if (busy) return;
+
+        if (!confirm("Immediately revoke this user's access?")) return;
+
+        busy = true;
+
+        try {
+          const { error } = await client
+            .from("access_grants")
+            .update({
+              status: "revoked",
+              revoked_at: new Date().toISOString()
+            })
+            .eq("id", grant.id);
+
+          if (error) throw error;
+
+          showStatus("Access revoked successfully.");
+          await loadDashboard();
+
+        } catch (error) {
+          showStatus("Revoke failed: " + error.message, true);
+        } finally {
+          busy = false;
+        }
+      });
+    }
+
+    grantsList.appendChild(card);
+  });
+}
+
+document.getElementById("refreshBtn").addEventListener(
+  "click",
+  loadDashboard
+);
+
+document.getElementById("logoutBtn").addEventListener(
+  "click",
+  async () => {
+    await window.devloopAuth.logoutUser();
+  }
+);
+
+initialize();
+
+</script>
+</body>
+</html>
