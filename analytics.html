@@ -1,0 +1,487 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Devloop Pro | Analytics</title>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f7f7f5;
+      color: #171717;
+      visibility: hidden;
+    }
+
+    button, input { font: inherit; }
+
+    .container {
+      max-width: 1000px;
+      margin: 35px auto;
+      padding: 20px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    h1 { font-size: 27px; }
+
+    .card {
+      background: white;
+      border: 1px solid #e8e5dc;
+      border-radius: 15px;
+      padding: 23px;
+      margin-top: 20px;
+    }
+
+    .muted {
+      color: #777;
+      line-height: 1.6;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      font-size: 14px;
+      margin: 18px 0 8px;
+    }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+    }
+
+    input:focus { border-color: #b99b50; }
+
+    button {
+      background: #171717;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 17px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .secondary {
+      background: #eae8e1;
+      color: #171717;
+    }
+
+    .status {
+      font-size: 14px;
+      margin-top: 15px;
+      color: #666;
+      overflow-wrap: anywhere;
+    }
+
+    .key {
+      background: #f5f4f0;
+      border: 1px solid #e5e1d7;
+      border-radius: 8px;
+      padding: 14px;
+      overflow-wrap: anywhere;
+      font-family: monospace;
+      font-size: 13px;
+      margin: 12px 0;
+    }
+
+    .badge {
+      display: inline-block;
+      border-radius: 20px;
+      padding: 6px 11px;
+      background: #eee;
+      font-size: 12px;
+      font-weight: bold;
+    }
+
+    .enabled {
+      background: #e3f5e8;
+      color: #20743b;
+    }
+
+    .disabled {
+      background: #f9e8e5;
+      color: #a33c2c;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    a {
+      color: #92742c;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    @media(max-width:600px) {
+      .container { margin: 15px auto; padding: 14px; }
+      h1 { font-size: 23px; }
+    }
+  </style>
+</head>
+
+<body>
+
+  <main class="container">
+
+    <header>
+      <h1>Analytics Control Centre</h1>
+      <button class="secondary" id="backBtn">← Project</button>
+    </header>
+
+    <section class="card">
+      <h2 id="projectName">Loading project...</h2>
+      <p class="muted" id="projectDomain"></p>
+      <p class="muted">
+        Configure website tracking for this project.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Tracking Configuration</h2>
+
+      <p class="muted">
+        Your tracking configuration identifies the website
+        connected to this project.
+      </p>
+
+      <label>Allowed Website Domain</label>
+      <input
+        id="domainInput"
+        type="text"
+        placeholder="https://example.com"
+      >
+
+      <p class="muted">
+        Enter the website origin, such as https://example.com.
+        The event collector will validate this domain when it is implemented.
+      </p>
+
+      <label>Tracking Status</label>
+      <p>
+        <span id="trackingStatus" class="badge">
+          Checking...
+        </span>
+      </p>
+
+      <div class="actions">
+        <button id="saveBtn">Save Configuration</button>
+        <button id="toggleBtn" class="secondary" disabled>
+          Enable Tracking
+        </button>
+      </div>
+
+      <p id="configMessage" class="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Website Tracking Key</h2>
+
+      <p class="muted">
+        This is your public site identifier. It is not a secret
+        or a replacement for server-side security.
+      </p>
+
+      <div class="key" id="siteKey">
+        Loading...
+      </div>
+
+      <button id="copyKeyBtn" class="secondary">
+        Copy Tracking Key
+      </button>
+    </section>
+
+    <section class="card">
+      <h2>Tracking Integration</h2>
+
+      <p class="muted">
+        Your tracking key has been prepared. The JavaScript SDK
+        and event collector are the next development stages.
+        Website visits will not be collected yet.
+      </p>
+
+      <span class="badge">SDK not installed yet</span>
+
+      <p class="muted">
+        Once the SDK is ready, you'll receive a copy-paste
+        integration snippet for your website.
+      </p>
+    </section>
+
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/supabase.js?v=3"></script>
+  <script src="./js/auth.js?v=3"></script>
+
+  <script>
+    const client = window.devloopSupabase;
+
+    const params = new URLSearchParams(location.search);
+    const projectId = params.get("project");
+
+    let currentUser = null;
+    let currentProject = null;
+    let trackingConfig = null;
+
+    const statusElement =
+      document.getElementById("trackingStatus");
+
+    function showMessage(message) {
+      document.getElementById("configMessage").textContent = message;
+    }
+
+    function renderStatus() {
+      if (!trackingConfig) return;
+
+      statusElement.textContent =
+        trackingConfig.is_enabled ? "Enabled" : "Disabled";
+
+      statusElement.className =
+        "badge " +
+        (trackingConfig.is_enabled ? "enabled" : "disabled");
+
+      document.getElementById("toggleBtn").textContent =
+        trackingConfig.is_enabled
+          ? "Disable Tracking"
+          : "Enable Tracking";
+
+      document.getElementById("toggleBtn").disabled = false;
+    }
+
+    async function initializeAnalytics() {
+      try {
+        const session = await window.devloopAuth.checkSession();
+
+        if (!session) {
+          location.replace("./login.html");
+          return;
+        }
+
+        currentUser = session.user;
+
+        const { data: hasAccess, error: accessError } =
+          await client.rpc("devloop_has_active_access", {
+            check_user: currentUser.id
+          });
+
+        if (accessError) throw accessError;
+
+        if (hasAccess !== true) {
+          location.replace("./request.html");
+          return;
+        }
+
+        if (!projectId) {
+          throw new Error("Missing project ID. Open Analytics from a project.");
+        }
+
+        const { data: project, error: projectError } =
+          await client
+            .from("projects")
+            .select("*")
+            .eq("id", projectId)
+            .eq("user_id", currentUser.id)
+            .maybeSingle();
+
+        if (projectError) throw projectError;
+        if (!project) throw new Error("Project not found.");
+
+        currentProject = project;
+
+        document.getElementById("projectName").textContent =
+          project.project_name;
+
+        document.getElementById("projectDomain").textContent =
+          project.domain || "No website domain added";
+
+        document.getElementById("domainInput").value =
+          project.domain || "";
+
+        await loadTrackingConfiguration();
+
+        document.body.style.visibility = "visible";
+
+      } catch (error) {
+        console.error("Analytics initialization error:", error);
+
+        document.body.style.visibility = "visible";
+
+        alert(error.message || "Unable to open Analytics.");
+        if (projectId) {
+          location.replace("./project.html?id=" +
+            encodeURIComponent(projectId));
+        } else {
+          location.replace("./dashboard.html");
+        }
+      }
+    }
+
+    async function loadTrackingConfiguration() {
+      const { data, error } = await client
+        .from("analytics_sites")
+        .select("*")
+        .eq("project_id", projectId)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data) {
+        trackingConfig = data;
+      } else {
+        const { data: created, error: createError } =
+          await client
+            .from("analytics_sites")
+            .insert({
+              project_id: projectId,
+              allowed_domain: currentProject.domain || null,
+              is_enabled: true
+            })
+            .select("*")
+            .single();
+
+        if (createError) throw createError;
+
+        trackingConfig = created;
+      }
+
+      document.getElementById("domainInput").value =
+        trackingConfig.allowed_domain || "";
+
+      document.getElementById("siteKey").textContent =
+        trackingConfig.site_key;
+
+      renderStatus();
+    }
+
+    document.getElementById("saveBtn")
+      .addEventListener("click", async () => {
+
+        if (!trackingConfig) return;
+
+        const domain =
+          document.getElementById("domainInput").value.trim();
+
+        if (domain && !/^https?:\/\/[^/\s]+$/i.test(domain)) {
+          showMessage(
+            "Enter a valid origin, e.g. https://example.com"
+          );
+          return;
+        }
+
+        const button = document.getElementById("saveBtn");
+        button.disabled = true;
+        button.textContent = "Saving...";
+
+        try {
+          const { data, error } = await client
+            .from("analytics_sites")
+            .update({
+              allowed_domain: domain || null
+            })
+            .eq("id", trackingConfig.id)
+            .select("*")
+            .single();
+
+          if (error) throw error;
+
+          trackingConfig = data;
+          showMessage("Configuration saved successfully.");
+
+        } catch (error) {
+          showMessage(error.message || "Unable to save configuration.");
+
+        } finally {
+          button.disabled = false;
+          button.textContent = "Save Configuration";
+        }
+      });
+
+    document.getElementById("toggleBtn")
+      .addEventListener("click", async () => {
+
+        if (!trackingConfig) return;
+
+        const button = document.getElementById("toggleBtn");
+        button.disabled = true;
+
+        try {
+          const { data, error } = await client
+            .from("analytics_sites")
+            .update({
+              is_enabled: !trackingConfig.is_enabled
+            })
+            .eq("id", trackingConfig.id)
+            .select("*")
+            .single();
+
+          if (error) throw error;
+
+          trackingConfig = data;
+          renderStatus();
+
+          showMessage("Tracking configuration updated.");
+
+        } catch (error) {
+          showMessage(error.message || "Unable to update tracking.");
+
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+    document.getElementById("copyKeyBtn")
+      .addEventListener("click", async () => {
+
+        if (!trackingConfig) return;
+
+        try {
+          await navigator.clipboard.writeText(
+            trackingConfig.site_key
+          );
+          showMessage("Tracking key copied.");
+
+        } catch (error) {
+          showMessage("Clipboard unavailable. Select and copy the key manually.");
+        }
+      });
+
+    document.getElementById("backBtn")
+      .addEventListener("click", () => {
+
+        if (!projectId) {
+          location.href = "./dashboard.html";
+          return;
+        }
+
+        location.href =
+          "./project.html?id=" + encodeURIComponent(projectId);
+      });
+
+    initializeAnalytics();
+  </script>
+
+</body>
+</html>
