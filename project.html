@@ -89,172 +89,246 @@ textarea{resize:vertical;min-height:85px}
 </main>
 
 <script>
-const client=window.devloopSupabase;
-const $=id=>document.getElementById(id);
+const client = window.devloopSupabase;
+const $ = id => document.getElementById(id);
 
-let currentProject=null;
-let userId=null;
+let currentProject = null;
+let userId = null;
 
-function message(text,error=false){
- $("message").textContent=text;
- $("message").style.color=error?"#b42318":"#176b37";
+function message(text, error = false) {
+  $("message").textContent = text;
+  $("message").style.color = error ? "#b42318" : "#176b37";
 }
 
-function validUrl(value){
- try{
-  const u=new URL(value);
-  return u.protocol==="https:"||u.protocol==="http:";
- }catch{
-  return false;
- }
+function validUrl(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
-async function init(){
- try{
-  const session=await window.devloopAuth.checkSession();
+function setProjectUnavailable(title, description) {
+  $("projectTitle").textContent = title;
+  message(description, true);
+  $("saveBtn").disabled = true;
+  $("deleteBtn").disabled = true;
+  $("analyticsBtn").disabled = true;
+  $("trackerBtn").disabled = true;
+}
 
-  if(!session){
-   location.href="./login.html";
-   return;
+async function init() {
+  try {
+    if (!client || !window.devloopAuth) {
+      throw new Error("Supabase or authentication system is not initialized.");
+    }
+
+    const session = await window.devloopAuth.checkSession();
+
+    if (!session) {
+      location.href = "./login.html";
+      return;
+    }
+
+    userId = session.user.id;
+
+    // Verify active access
+    const { data: access, error: accessError } = await client.rpc(
+      "devloop_has_active_access",
+      { check_user: userId }
+    );
+
+    if (accessError) throw accessError;
+
+    if (!access) {
+      location.href = "./request.html";
+      return;
+    }
+
+    // Get project ID from URL
+    const params = new URLSearchParams(location.search);
+    const projectId = params.get("id");
+
+    if (!projectId) {
+      setProjectUnavailable(
+        "Project not specified",
+        "Open a project from your dashboard."
+      );
+      return;
+    }
+
+    // Fetch project belonging to logged-in user
+    const { data, error } = await client
+      .from("projects")
+      .select("*")
+      .eq("id", projectId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      setProjectUnavailable(
+        "Project not found",
+        "This project does not exist or you do not have access."
+      );
+      return;
+    }
+
+    currentProject = data;
+
+    // Actual database column names
+    $("name").value = data.project_name || "";
+    $("url").value = data.domain || "";
+    $("description").value = data.description || "";
+
+    $("projectTitle").textContent = data.project_name || "My Project";
+
+    message("Project loaded successfully.");
+
+  } catch (error) {
+    console.error("Project loading error:", error);
+
+    $("projectTitle").textContent = "Unable to load project";
+    message(error.message || "Something went wrong.", true);
+  }
+}
+
+
+// SAVE PROJECT
+$("saveBtn").addEventListener("click", async () => {
+  if (!currentProject) {
+    message("No project selected.", true);
+    return;
   }
 
-  userId=session.user.id;
+  const name = $("name").value.trim();
+  const url = $("url").value.trim();
+  const description = $("description").value.trim();
 
-  const {data:access,error:accessError}=await client.rpc(
-   "devloop_has_active_access",
-   {check_user:userId}
+  if (!name) {
+    message("Enter a project name.", true);
+    return;
+  }
+
+  if (url && !validUrl(url)) {
+    message("Enter a valid HTTP or HTTPS website URL.", true);
+    return;
+  }
+
+  $("saveBtn").disabled = true;
+  $("saveBtn").textContent = "Saving...";
+
+  try {
+    const { data, error } = await client
+      .from("projects")
+      .update({
+        project_name: name,
+        domain: url || null,
+        description: description,
+        updated_at: new Date().toISOString()
+      })
+      .eq("id", currentProject.id)
+      .eq("user_id", userId)
+      .select()
+      .maybeSingle();
+
+    if (error) throw error;
+
+    if (!data) {
+      throw new Error("Project could not be updated. Check permissions.");
+    }
+
+    currentProject = data;
+
+    $("projectTitle").textContent = data.project_name;
+
+    message("Project updated successfully!");
+
+  } catch (error) {
+    console.error("Project save error:", error);
+    message(error.message || "Unable to save project.", true);
+
+  } finally {
+    $("saveBtn").disabled = false;
+    $("saveBtn").textContent = "Save Changes";
+  }
+});
+
+
+// DELETE PROJECT
+$("deleteBtn").addEventListener("click", async () => {
+  if (!currentProject) return;
+
+  const confirmed = confirm(
+    "Are you sure you want to permanently delete this project?"
   );
 
-  if(accessError)throw accessError;
+  if (!confirmed) return;
 
-  if(!access){
-   location.href="./request.html";
-   return;
+  $("deleteBtn").disabled = true;
+  $("deleteBtn").textContent = "Deleting...";
+
+  try {
+    const { data, error } = await client
+      .from("projects")
+      .delete()
+      .eq("id", currentProject.id)
+      .eq("user_id", userId)
+      .select("id");
+
+    if (error) throw error;
+
+    if (!data || !data.length) {
+      throw new Error("Project was not deleted. Check access permissions.");
+    }
+
+    location.href = "./dashboard.html";
+
+  } catch (error) {
+    console.error("Project delete error:", error);
+    message(error.message || "Unable to delete project.", true);
+
+    $("deleteBtn").disabled = false;
+    $("deleteBtn").textContent = "Delete Project";
   }
+});
 
-  const params=new URLSearchParams(location.search);
-  const projectId=params.get("id");
 
-  if(!projectId){
-   $("projectTitle").textContent="Project not specified";
-   $("message").textContent="Open a project from your dashboard.";
-   $("saveBtn").disabled=true;
-   $("deleteBtn").disabled=true;
-   return;
+// OPEN ANALYTICS
+$("analyticsBtn").addEventListener("click", () => {
+  if (!currentProject) return;
+
+  location.href =
+    "./analytics.html?project=" +
+    encodeURIComponent(currentProject.id);
+});
+
+
+// OPEN TRACKER
+$("trackerBtn").addEventListener("click", () => {
+  if (!currentProject) return;
+
+  location.href =
+    "./tracker.html?project=" +
+    encodeURIComponent(currentProject.id);
+});
+
+
+// LOGOUT
+$("logoutBtn").addEventListener("click", async () => {
+  try {
+    await window.devloopAuth.logoutUser();
+  } catch (error) {
+    message(error.message, true);
   }
-
-  const {data,error}=await client
-   .from("projects")
-   .select("*")
-   .eq("id",projectId)
-   .eq("user_id",userId)
-   .maybeSingle();
-
-  if(error)throw error;
-
-  if(!data){
-   $("projectTitle").textContent="Project not found";
-   $("message").textContent="This project does not exist or you do not have access.";
-   $("saveBtn").disabled=true;
-   $("deleteBtn").disabled=true;
-   return;
-  }
-
-  currentProject=data;
-  $("name").value=data.name||"";
-  $("url").value=data.website_url||"";
-  $("description").value=data.description||"";
-  $("projectTitle").textContent=data.name||"My Project";
-
- }catch(error){
-  $("projectTitle").textContent="Unable to load project";
-  message(error.message,true);
- }
-}
-
-$("saveBtn").addEventListener("click",async()=>{
- if(!currentProject)return;
-
- const name=$("name").value.trim();
- const url=$("url").value.trim();
- const description=$("description").value.trim();
-
- if(!name)return message("Enter a project name.",true);
- if(url&&!validUrl(url))return message("Enter a valid HTTP or HTTPS website URL.",true);
-
- $("saveBtn").disabled=true;
-
- try{
-  const {data,error}=await client
-   .from("projects")
-   .update({
-    name,
-    website_url:url||null,
-    description
-   })
-   .eq("id",currentProject.id)
-   .eq("user_id",userId)
-   .select()
-   .maybeSingle();
-
-  if(error)throw error;
-  if(!data)throw new Error("Project could not be updated.");
-
-  currentProject=data;
-  $("projectTitle").textContent=name;
-  message("Project updated successfully.");
-
- }catch(error){
-  message(error.message,true);
- }finally{
-  $("saveBtn").disabled=false;
- }
 });
 
-$("deleteBtn").addEventListener("click",async()=>{
- if(!currentProject)return;
 
- if(!confirm("Delete this project permanently?"))return;
-
- $("deleteBtn").disabled=true;
-
- const {data,error}=await client
-  .from("projects")
-  .delete()
-  .eq("id",currentProject.id)
-  .eq("user_id",userId)
-  .select("id");
-
- if(error){
-  message(error.message,true);
-  $("deleteBtn").disabled=false;
-  return;
- }
-
- if(!data||!data.length){
-  message("Project was not deleted. Check access permissions.",true);
-  $("deleteBtn").disabled=false;
-  return;
- }
-
- location.href="./dashboard.html";
-});
-
-$("analyticsBtn").addEventListener("click",()=>{
- if(!currentProject)return;
- location.href="./analytics.html?project="+encodeURIComponent(currentProject.id);
-});
-
-$("trackerBtn").addEventListener("click",()=>{
- if(!currentProject)return;
- location.href="./tracker.html?project="+encodeURIComponent(currentProject.id);
-});
-
-$("logoutBtn").addEventListener("click",()=>{
- window.devloopAuth.logoutUser();
-});
-
+// INITIALIZE
 init();
 </script>
+
 </body>
 </html>
