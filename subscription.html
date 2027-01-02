@@ -1,0 +1,266 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Devloop Pro | My Subscription</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./js/supabase.js?v=3"></script>
+<script src="./js/auth.js?v=3"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f4;color:#171717;font-family:Arial,sans-serif}
+header{background:#171717;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+header strong{font-size:19px}
+header span{color:#e9bd51}
+button,.link{border:0;border-radius:9px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+button{background:#333;color:white}
+main{max-width:850px;margin:30px auto;padding:0 16px}
+h1{margin-bottom:6px;font-size:27px}
+.subtitle{color:#777;font-size:14px;margin-bottom:24px}
+.card{background:white;border:1px solid #e8e6df;border-radius:15px;padding:20px;margin-bottom:16px}
+.card h2{font-size:18px;margin:0 0 15px}
+.status{display:inline-block;padding:7px 11px;border-radius:20px;font-size:12px;font-weight:bold}
+.active{background:#e2f5e9;color:#176b37}
+.pending{background:#fff2d1;color:#805900}
+.expired,.revoked{background:#fee5e2;color:#a3261d}
+.big{font-size:29px;font-weight:800;margin:12px 0}
+.muted{color:#777;font-size:13px;line-height:1.6}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.info{background:#faf9f6;padding:14px;border-radius:10px}
+.info small{display:block;color:#777;margin-bottom:6px}
+.info strong{font-size:15px;overflow-wrap:anywhere}
+.progress{height:8px;background:#eee;border-radius:20px;overflow:hidden;margin-top:15px}
+.progress div{height:100%;background:#e9bd51;width:0}
+.item{padding:14px 0;border-bottom:1px solid #eee;font-size:13px;line-height:1.7}
+.item:last-child{border:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.gold{background:#e9bd51;color:#171717}
+.empty{background:#fafafa;border-radius:10px;padding:17px;color:#888;font-size:13px}
+@media(max-width:520px){main{margin:22px auto}.grid{grid-template-columns:1fr 1fr}.big{font-size:25px}}
+</style>
+</head>
+
+<body>
+<header>
+ <strong>DEVLOOP <span>PRO</span></strong>
+ <button id="logoutBtn">Logout</button>
+</header>
+
+<main>
+ <h1>My Subscription</h1>
+ <div class="subtitle">Manage your Devloop Pro access and payment requests.</div>
+
+ <section class="card">
+  <h2>Current Access</h2>
+  <div id="accessStatus" class="status">Checking...</div>
+  <div class="big" id="remaining">—</div>
+  <div class="muted" id="accessMessage">Loading your subscription...</div>
+
+  <div class="grid">
+   <div class="info">
+    <small>Access started</small>
+    <strong id="startDate">—</strong>
+   </div>
+   <div class="info">
+    <small>Access expires</small>
+    <strong id="expiryDate">—</strong>
+   </div>
+  </div>
+
+  <div class="progress"><div id="progressBar"></div></div>
+
+  <div class="actions">
+   <a href="./request.html" class="link gold">Get / Renew Access</a>
+   <a href="./dashboard.html" class="link" style="background:#171717;color:white">Dashboard</a>
+  </div>
+ </section>
+
+ <section class="card">
+  <h2>Payment Requests</h2>
+  <div id="requests" class="empty">Loading requests...</div>
+ </section>
+
+ <section class="card">
+  <h2>Access History</h2>
+  <div id="history" class="empty">Loading history...</div>
+ </section>
+</main>
+
+<script>
+const client=window.devloopSupabase;
+const $=id=>document.getElementById(id);
+
+function date(value){
+ if(!value)return "—";
+ return new Date(value).toLocaleDateString(undefined,{
+  day:"numeric",month:"short",year:"numeric"
+ });
+}
+
+function statusClass(value){
+ return ["active","pending","expired","revoked"].includes(value)
+  ? value : "expired";
+}
+
+function addItem(container,lines){
+ const item=document.createElement("div");
+ item.className="item";
+ lines.forEach(line=>{
+  const row=document.createElement("div");
+  row.textContent=line;
+  item.appendChild(row);
+ });
+ container.appendChild(item);
+}
+
+async function init(){
+ try{
+  const session=await window.devloopAuth.checkSession();
+
+  if(!session){
+   location.href="./login.html";
+   return;
+  }
+
+  const [grantResult,requestResult]=await Promise.all([
+   client.from("access_grants")
+    .select("*")
+    .eq("user_id",session.user.id)
+    .order("created_at",{ascending:false})
+    .limit(100),
+
+   client.from("access_requests")
+    .select("*")
+    .eq("user_id",session.user.id)
+    .order("created_at",{ascending:false})
+    .limit(100)
+  ]);
+
+  if(grantResult.error)throw grantResult.error;
+  if(requestResult.error)throw requestResult.error;
+
+  const grants=grantResult.data||[];
+  const requests=requestResult.data||[];
+  const now=Date.now();
+
+  const active=grants
+   .filter(g=>g.status==="active"&&!g.revoked_at)
+   .filter(g=>new Date(g.starts_at).getTime()<=now)
+   .filter(g=>new Date(g.expires_at).getTime()>now)
+   .sort((a,b)=>new Date(b.expires_at)-new Date(a.expires_at))[0];
+
+  const status=$("accessStatus");
+
+  if(active){
+   const start=new Date(active.starts_at);
+   const expiry=new Date(active.expires_at);
+   const remaining=Math.max(0,Math.ceil((expiry-now)/86400000));
+   const total=Math.max(1,Math.ceil((expiry-start)/86400000));
+   const elapsed=Math.max(0,(now-start)/86400000);
+   const percent=Math.max(0,Math.min(100,100-(elapsed/total*100)));
+
+   status.textContent="ACTIVE";
+   status.className="status active";
+   $("remaining").textContent=remaining+" days left";
+   $("accessMessage").textContent="Your Devloop Pro access is currently active.";
+   $("startDate").textContent=date(active.starts_at);
+   $("expiryDate").textContent=date(active.expires_at);
+   $("progressBar").style.width=percent+"%";
+  }else{
+   const future=grants.find(g=>
+    g.status==="active"&&!g.revoked_at&&
+    new Date(g.starts_at).getTime()>now&&
+    new Date(g.expires_at).getTime()>now
+   );
+
+   if(future){
+    status.textContent="SCHEDULED";
+    status.className="status pending";
+    $("remaining").textContent="Not started";
+    $("accessMessage").textContent="Your access is scheduled to begin on "+date(future.starts_at)+".";
+    $("startDate").textContent=date(future.starts_at);
+    $("expiryDate").textContent=date(future.expires_at);
+   }else{
+    status.textContent="NO ACTIVE ACCESS";
+    status.className="status expired";
+    $("remaining").textContent="Access unavailable";
+    $("accessMessage").textContent="Choose a plan and submit an access request to get started.";
+   }
+  }
+
+  const requestBox=$("requests");
+  requestBox.replaceChildren();
+
+  if(!requests.length){
+   requestBox.className="empty";
+   requestBox.textContent="You have not submitted any access requests.";
+  }else{
+   requestBox.className="";
+   requests.forEach(r=>{
+    const item=document.createElement("div");
+    item.className="item";
+
+    const title=document.createElement("strong");
+    title.textContent=r.plan_duration+" days — ₹"+r.amount;
+    item.appendChild(title);
+
+    const details=document.createElement("div");
+    details.textContent="Request: "+r.request_status+" | Payment: "+r.payment_status;
+    item.appendChild(details);
+
+    const submitted=document.createElement("div");
+    submitted.textContent="Submitted: "+date(r.created_at);
+    item.appendChild(submitted);
+
+    const badge=document.createElement("span");
+    badge.className="status "+(
+     r.request_status==="pending"?"pending":
+     r.request_status==="approved"?"active":"expired"
+    );
+    badge.textContent=r.request_status.toUpperCase();
+    item.appendChild(badge);
+
+    requestBox.appendChild(item);
+   });
+  }
+
+  const history=$("history");
+  history.replaceChildren();
+
+  if(!grants.length){
+   history.className="empty";
+   history.textContent="No access history available yet.";
+  }else{
+   history.className="";
+   grants.forEach(g=>{
+    const state=g.status==="revoked"||g.revoked_at
+     ?"revoked":
+     new Date(g.expires_at).getTime()<=now
+      ?"expired":g.status;
+
+    addItem(history,[
+     "Status: "+state.toUpperCase(),
+     "Started: "+date(g.starts_at),
+     "Expires: "+date(g.expires_at),
+     "Granted: "+date(g.created_at)
+    ]);
+   });
+  }
+
+ }catch(error){
+  $("accessMessage").textContent="Unable to load subscription: "+error.message;
+ }
+}
+
+$("logoutBtn").addEventListener("click",()=>{
+ window.devloopAuth.logoutUser();
+});
+
+init();
+</script>
+</body>
+</html>
