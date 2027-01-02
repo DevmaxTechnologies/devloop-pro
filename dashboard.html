@@ -7,6 +7,10 @@
   <title>Devloop Pro | Dashboard</title>
 
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: Arial, sans-serif;
@@ -15,10 +19,33 @@
       visibility: hidden;
     }
 
+    button, input, textarea {
+      font: inherit;
+    }
+
+    button {
+      border: none;
+      background: #171717;
+      color: white;
+      padding: 12px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    button:hover {
+      opacity: .85;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
     .container {
-      max-width: 1000px;
-      margin: 60px auto;
-      padding: 25px;
+      max-width: 1050px;
+      margin: 45px auto;
+      padding: 20px;
     }
 
     header {
@@ -29,29 +56,172 @@
       gap: 15px;
     }
 
-    h1 { font-size: 30px; }
+    h1 {
+      font-size: 28px;
+      margin: 0;
+    }
+
+    h2 {
+      margin-top: 0;
+    }
 
     .card {
       background: white;
       border: 1px solid #e8e5dc;
       border-radius: 15px;
-      padding: 25px;
-      margin-top: 25px;
+      padding: 23px;
+      margin-top: 22px;
     }
 
-    button {
-      border: none;
-      background: #171717;
-      color: white;
-      padding: 12px 18px;
-      border-radius: 8px;
-      cursor: pointer;
+    .welcome p {
+      color: #666;
+      line-height: 1.5;
     }
 
-    .tools {
+    .section-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .section-heading h2 {
+      margin: 0;
+    }
+
+    .projects-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 15px;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-top: 18px;
+    }
+
+    .project-card {
+      background: white;
+      border: 1px solid #e8e5dc;
+      border-radius: 13px;
+      padding: 20px;
+      cursor: pointer;
+      transition: .2s;
+      min-width: 0;
+    }
+
+    .project-card:hover {
+      border-color: #b99b50;
+      transform: translateY(-2px);
+    }
+
+    .project-card h3 {
+      margin: 0 0 10px;
+      overflow-wrap: anywhere;
+    }
+
+    .project-card p {
+      color: #666;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+
+    .project-domain {
+      color: #997b32 !important;
+    }
+
+    .open-label {
+      display: inline-block;
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .empty {
+      background: white;
+      border: 1px dashed #cfc9bb;
+      padding: 30px 20px;
+      border-radius: 13px;
+      text-align: center;
+      color: #666;
+      margin-top: 18px;
+    }
+
+    .form-card {
+      display: none;
+    }
+
+    .form-card.active {
+      display: block;
+    }
+
+    .form-group {
+      margin-top: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 7px;
+    }
+
+    input, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      outline: none;
+      background: #fff;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #b99b50;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 85px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 18px;
+    }
+
+    .secondary {
+      background: #eae8e1;
+      color: #171717;
+    }
+
+    .status {
+      color: #666;
+      font-size: 14px;
+      margin-top: 14px;
+    }
+
+    .loading {
+      color: #777;
+      padding: 20px 0;
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        margin: 25px auto;
+        padding: 15px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+
+      .section-heading {
+        align-items: flex-start;
+      }
+
+      .section-heading button {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -59,30 +229,84 @@
 <body>
 
   <main class="container">
+
     <header>
       <h1>Devloop Pro</h1>
       <button id="logoutBtn">Logout</button>
     </header>
 
-    <section class="card">
+    <section class="card welcome">
       <h2>Welcome to your workspace</h2>
       <p id="userEmail">Checking account...</p>
-      <p>Manage your projects and development tools.</p>
+      <p>Manage your projects and development tools from one place.</p>
     </section>
 
-    <section class="tools">
-      <div class="card">
-        <h3>Analytics</h3>
-        <p>Monitor your website traffic and growth.</p>
-        <button disabled>Coming Soon</button>
+    <section class="card">
+      <div class="section-heading">
+        <h2>Your Projects</h2>
+        <button id="createProjectBtn">+ Create Project</button>
       </div>
 
-      <div class="card">
-        <h3>Tracker</h3>
-        <p>Explore visitor, browser and device analytics.</p>
-        <button disabled>Coming Soon</button>
+      <div id="projectsContainer">
+        <p class="loading">Loading your projects...</p>
       </div>
     </section>
+
+    <section class="card form-card" id="createProjectForm">
+
+      <h2>Create a New Project</h2>
+      <p>Add your website or application to Devloop Pro.</p>
+
+      <form id="projectForm">
+
+        <div class="form-group">
+          <label for="projectName">Project Name *</label>
+          <input
+            id="projectName"
+            type="text"
+            placeholder="My Website"
+            maxlength="100"
+            required
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="projectDomain">Website URL / Domain</label>
+          <input
+            id="projectDomain"
+            type="text"
+            placeholder="https://example.com"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="projectDescription">Description</label>
+          <textarea
+            id="projectDescription"
+            placeholder="Describe your project..."
+            maxlength="500"
+          ></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" id="saveProjectBtn">
+            Create Project
+          </button>
+
+          <button
+            type="button"
+            class="secondary"
+            id="cancelProjectBtn"
+          >
+            Cancel
+          </button>
+        </div>
+
+        <p class="status" id="formStatus"></p>
+
+      </form>
+    </section>
+
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -90,6 +314,26 @@
   <script src="./js/auth.js?v=3"></script>
 
   <script>
+    const client = window.devloopSupabase;
+
+    let currentUser = null;
+
+    const projectsContainer =
+      document.getElementById("projectsContainer");
+
+    const createProjectForm =
+      document.getElementById("createProjectForm");
+
+    const projectForm =
+      document.getElementById("projectForm");
+
+    const formStatus =
+      document.getElementById("formStatus");
+
+    // ----------------------------------
+    // INITIALIZE DASHBOARD
+    // ----------------------------------
+
     async function initializeDashboard() {
       try {
         const session = await window.devloopAuth.checkSession();
@@ -99,11 +343,14 @@
           return;
         }
 
-        const { data, error } =
-          await window.devloopSupabase.rpc(
-            "devloop_has_active_access",
-            { check_user: session.user.id }
-          );
+        currentUser = session.user;
+
+        const { data, error } = await client.rpc(
+          "devloop_has_active_access",
+          {
+            check_user: currentUser.id
+          }
+        );
 
         if (error) throw error;
 
@@ -113,27 +360,231 @@
         }
 
         document.getElementById("userEmail").textContent =
-          session.user.email;
+          currentUser.email;
 
         document.body.style.visibility = "visible";
 
+        await loadProjects();
+
       } catch (error) {
-        console.error("Dashboard verification failed:", error);
-        alert("Unable to verify access. Please log in again.");
-        window.location.replace("./login.html");
+        console.error("Dashboard initialization error:", error);
+
+        document.body.style.visibility = "visible";
+
+        projectsContainer.innerHTML =
+          '<div class="empty">Unable to load dashboard. Please refresh the page.</div>';
+
+        alert(error.message || "Unable to verify your access.");
       }
     }
 
-    document.getElementById("logoutBtn").addEventListener(
-      "click",
-      async () => {
+    // ----------------------------------
+    // LOAD PROJECTS
+    // ----------------------------------
+
+    async function loadProjects() {
+      projectsContainer.innerHTML =
+        '<p class="loading">Loading your projects...</p>';
+
+      const { data, error } = await client
+        .from("projects")
+        .select("*")
+        .eq("user_id", currentUser.id)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        console.error("Project loading error:", error);
+
+        projectsContainer.innerHTML =
+          '<div class="empty">Could not load projects: ' +
+          escapeHTML(error.message) +
+          '</div>';
+
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        projectsContainer.innerHTML = `
+          <div class="empty">
+            <h3>No projects yet</h3>
+            <p>Create your first project to get started.</p>
+          </div>
+        `;
+
+        return;
+      }
+
+      const grid = document.createElement("div");
+      grid.className = "projects-grid";
+
+      data.forEach(project => {
+        const card = document.createElement("article");
+        card.className = "project-card";
+
+        const name = document.createElement("h3");
+        name.textContent = project.project_name || "Untitled Project";
+
+        const domain = document.createElement("p");
+        domain.className = "project-domain";
+        domain.textContent = project.domain || "No website added";
+
+        const description = document.createElement("p");
+        description.textContent =
+          project.description || "No description provided.";
+
+        const open = document.createElement("span");
+        open.className = "open-label";
+        open.textContent = "Open Project →";
+
+        card.append(name, domain, description, open);
+
+        card.addEventListener("click", () => {
+          openProject(project.id);
+        });
+
+        grid.appendChild(card);
+      });
+
+      projectsContainer.innerHTML = "";
+      projectsContainer.appendChild(grid);
+    }
+
+    // ----------------------------------
+    // OPEN PROJECT
+    // ----------------------------------
+
+    function openProject(projectId) {
+      if (!projectId) {
+        alert("Invalid project ID.");
+        return;
+      }
+
+      window.location.href =
+        "./project.html?id=" + encodeURIComponent(projectId);
+    }
+
+    // ----------------------------------
+    // CREATE PROJECT FORM
+    // ----------------------------------
+
+    document.getElementById("createProjectBtn")
+      .addEventListener("click", () => {
+
+        createProjectForm.classList.add("active");
+        formStatus.textContent = "";
+
+        document.getElementById("projectName").focus();
+
+        createProjectForm.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
+      });
+
+    document.getElementById("cancelProjectBtn")
+      .addEventListener("click", () => {
+
+        createProjectForm.classList.remove("active");
+        projectForm.reset();
+        formStatus.textContent = "";
+      });
+
+    // ----------------------------------
+    // SAVE NEW PROJECT
+    // ----------------------------------
+
+    projectForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const projectName =
+        document.getElementById("projectName").value.trim();
+
+      const domain =
+        document.getElementById("projectDomain").value.trim();
+
+      const description =
+        document.getElementById("projectDescription").value.trim();
+
+      if (!projectName) {
+        formStatus.textContent = "Project name is required.";
+        return;
+      }
+
+      const saveButton =
+        document.getElementById("saveProjectBtn");
+
+      saveButton.disabled = true;
+      saveButton.textContent = "Creating...";
+      formStatus.textContent = "Saving your project...";
+
+      try {
+        const now = new Date().toISOString();
+
+        const { data, error } = await client
+          .from("projects")
+          .insert({
+            user_id: currentUser.id,
+            project_name: projectName,
+            domain: domain || null,
+            description: description || null,
+            created_at: now,
+            updated_at: now
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+
+        projectForm.reset();
+        createProjectForm.classList.remove("active");
+
+        await loadProjects();
+
+        // Open the newly created project.
+        openProject(data.id);
+
+      } catch (error) {
+        console.error("Project creation error:", error);
+
+        formStatus.textContent =
+          error.message || "Unable to create project.";
+
+        alert("Project creation failed: " + error.message);
+
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = "Create Project";
+      }
+    });
+
+    // ----------------------------------
+    // LOGOUT
+    // ----------------------------------
+
+    document.getElementById("logoutBtn")
+      .addEventListener("click", async () => {
+
         try {
           await window.devloopAuth.logoutUser();
+
         } catch (error) {
-          alert(error.message);
+          alert(error.message || "Logout failed.");
         }
-      }
-    );
+      });
+
+    // ----------------------------------
+    // HTML ESCAPE
+    // ----------------------------------
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      })[char]);
+    }
 
     initializeDashboard();
   </script>
