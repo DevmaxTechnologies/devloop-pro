@@ -1,0 +1,260 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Devloop Pro | Project</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./js/supabase.js?v=3"></script>
+<script src="./js/auth.js?v=3"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f4;color:#171717;font-family:Arial,sans-serif}
+header{background:#171717;color:white;padding:18px 5%;display:flex;justify-content:space-between;align-items:center}
+header strong{font-size:19px}
+header span{color:#e9bd51}
+button,a{font:inherit;border:0;border-radius:9px;padding:11px 15px;font-weight:bold;cursor:pointer;text-decoration:none;display:inline-block}
+main{max-width:950px;margin:30px auto;padding:0 16px}
+.back{color:#777;background:#eee;margin-bottom:20px}
+h1{font-size:27px;margin:0 0 7px}
+.sub{color:#777;font-size:14px;margin-bottom:24px}
+.card{background:white;border:1px solid #e8e6df;border-radius:15px;padding:20px;margin-bottom:17px}
+.card h2{font-size:18px;margin:0 0 15px}
+label{display:block;font-size:13px;font-weight:bold;margin:15px 0 7px}
+input,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:9px;font:inherit}
+textarea{resize:vertical;min-height:85px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:17px}
+.gold{background:#e9bd51;color:#171717}
+.dark{background:#171717;color:white}
+.red{background:#fee5e2;color:#a3261d}
+.tool{border:1px solid #eee;border-radius:12px;padding:17px;margin-top:12px}
+.tool h3{margin:0 0 7px;font-size:16px}
+.tool p{font-size:13px;color:#777}
+.muted{color:#777;font-size:13px}
+#message{margin:12px 0;font-size:13px}
+</style>
+</head>
+
+<body>
+<header>
+ <strong>DEVLOOP <span>PRO</span></strong>
+ <button class="dark" id="logoutBtn">Logout</button>
+</header>
+
+<main>
+ <a href="./dashboard.html" class="back">← Back to Dashboard</a>
+
+ <h1 id="projectTitle">Loading project...</h1>
+ <div class="sub">Manage your project and its tools.</div>
+
+ <section class="card">
+  <h2>Project Information</h2>
+
+  <label for="name">Project Name</label>
+  <input id="name" maxlength="100" placeholder="My Website">
+
+  <label for="url">Website URL</label>
+  <input id="url" type="url" maxlength="2048" placeholder="https://example.com">
+
+  <label for="description">Description</label>
+  <textarea id="description" maxlength="1000" placeholder="Describe your project..."></textarea>
+
+  <div id="message"></div>
+
+  <div class="actions">
+   <button class="gold" id="saveBtn">Save Changes</button>
+   <button class="red" id="deleteBtn">Delete Project</button>
+  </div>
+ </section>
+
+ <section class="card">
+  <h2>Project Tools</h2>
+  <p class="muted">Each tool will use this project's unique ID and configuration.</p>
+
+  <div class="tool">
+   <h3>Website Analytics</h3>
+   <p>Track visitors, devices, browsers and website traffic.</p>
+   <button class="dark" id="analyticsBtn">Open Analytics</button>
+  </div>
+
+  <div class="tool">
+   <h3>Website Tracker</h3>
+   <p>Monitor website activity and tracking configuration.</p>
+   <button class="dark" id="trackerBtn">Open Tracker</button>
+  </div>
+ </section>
+</main>
+
+<script>
+const client=window.devloopSupabase;
+const $=id=>document.getElementById(id);
+
+let currentProject=null;
+let userId=null;
+
+function message(text,error=false){
+ $("message").textContent=text;
+ $("message").style.color=error?"#b42318":"#176b37";
+}
+
+function validUrl(value){
+ try{
+  const u=new URL(value);
+  return u.protocol==="https:"||u.protocol==="http:";
+ }catch{
+  return false;
+ }
+}
+
+async function init(){
+ try{
+  const session=await window.devloopAuth.checkSession();
+
+  if(!session){
+   location.href="./login.html";
+   return;
+  }
+
+  userId=session.user.id;
+
+  const {data:access,error:accessError}=await client.rpc(
+   "devloop_has_active_access",
+   {check_user:userId}
+  );
+
+  if(accessError)throw accessError;
+
+  if(!access){
+   location.href="./request.html";
+   return;
+  }
+
+  const params=new URLSearchParams(location.search);
+  const projectId=params.get("id");
+
+  if(!projectId){
+   $("projectTitle").textContent="Project not specified";
+   $("message").textContent="Open a project from your dashboard.";
+   $("saveBtn").disabled=true;
+   $("deleteBtn").disabled=true;
+   return;
+  }
+
+  const {data,error}=await client
+   .from("projects")
+   .select("*")
+   .eq("id",projectId)
+   .eq("user_id",userId)
+   .maybeSingle();
+
+  if(error)throw error;
+
+  if(!data){
+   $("projectTitle").textContent="Project not found";
+   $("message").textContent="This project does not exist or you do not have access.";
+   $("saveBtn").disabled=true;
+   $("deleteBtn").disabled=true;
+   return;
+  }
+
+  currentProject=data;
+  $("name").value=data.name||"";
+  $("url").value=data.website_url||"";
+  $("description").value=data.description||"";
+  $("projectTitle").textContent=data.name||"My Project";
+
+ }catch(error){
+  $("projectTitle").textContent="Unable to load project";
+  message(error.message,true);
+ }
+}
+
+$("saveBtn").addEventListener("click",async()=>{
+ if(!currentProject)return;
+
+ const name=$("name").value.trim();
+ const url=$("url").value.trim();
+ const description=$("description").value.trim();
+
+ if(!name)return message("Enter a project name.",true);
+ if(url&&!validUrl(url))return message("Enter a valid HTTP or HTTPS website URL.",true);
+
+ $("saveBtn").disabled=true;
+
+ try{
+  const {data,error}=await client
+   .from("projects")
+   .update({
+    name,
+    website_url:url||null,
+    description
+   })
+   .eq("id",currentProject.id)
+   .eq("user_id",userId)
+   .select()
+   .maybeSingle();
+
+  if(error)throw error;
+  if(!data)throw new Error("Project could not be updated.");
+
+  currentProject=data;
+  $("projectTitle").textContent=name;
+  message("Project updated successfully.");
+
+ }catch(error){
+  message(error.message,true);
+ }finally{
+  $("saveBtn").disabled=false;
+ }
+});
+
+$("deleteBtn").addEventListener("click",async()=>{
+ if(!currentProject)return;
+
+ if(!confirm("Delete this project permanently?"))return;
+
+ $("deleteBtn").disabled=true;
+
+ const {data,error}=await client
+  .from("projects")
+  .delete()
+  .eq("id",currentProject.id)
+  .eq("user_id",userId)
+  .select("id");
+
+ if(error){
+  message(error.message,true);
+  $("deleteBtn").disabled=false;
+  return;
+ }
+
+ if(!data||!data.length){
+  message("Project was not deleted. Check access permissions.",true);
+  $("deleteBtn").disabled=false;
+  return;
+ }
+
+ location.href="./dashboard.html";
+});
+
+$("analyticsBtn").addEventListener("click",()=>{
+ if(!currentProject)return;
+ location.href="./analytics.html?project="+encodeURIComponent(currentProject.id);
+});
+
+$("trackerBtn").addEventListener("click",()=>{
+ if(!currentProject)return;
+ location.href="./tracker.html?project="+encodeURIComponent(currentProject.id);
+});
+
+$("logoutBtn").addEventListener("click",()=>{
+ window.devloopAuth.logoutUser();
+});
+
+init();
+</script>
+</body>
+</html>
